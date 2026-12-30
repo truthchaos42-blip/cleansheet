@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CleanSheet &mdash; Zero-Upload CSV/XLSX PII Scrubber &amp; Formula Stripper | Devine AI</title>
+  <meta name="description" content="Scrub SSNs, EINs, routing numbers, DOBs, Excel formula injections, and hidden XLSX ghost metadata 100% locally in your browser with connect-src 'none'. Zero uploads." />
+  <link rel="canonical" href="https://devineai.dev/cleansheet/" />
+  <meta property="og:title" content="CleanSheet &mdash; Zero-Upload CSV/XLSX PII &amp; Formula Scrubber" />
+  <meta property="og:description" content="Scrub SSNs, EINs, Excel formula injections, and hidden ghost XML before emailing spreadsheets. 100% local in memory with connect-src 'none'." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://devineai.dev/cleansheet/" />
+  <meta property="og:image" content="https://devineai.dev/assets/og/cleansheet.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="CleanSheet — CSV/XLSX PII and Formula Scrubber showing before/after diff and ghost XML removal" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="CleanSheet &mdash; Zero-Upload CSV/XLSX PII &amp; Formula Scrubber" />
+  <meta name="twitter:description" content="Scrub SSNs, EINs, Excel formula injections, and hidden ghost XML before emailing spreadsheets. 100% local with connect-src 'none'." />
+  <meta name="twitter:image" content="https://devineai.dev/assets/og/cleansheet.png" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="stylesheet" href="./cleansheet.css" />
+  <script type="module" src="./js/app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="https://devineai.dev/" title="Back to Devine AI">
+      <span class="brand-mark" aria-hidden="true">CS</span>
+      <span>CleanSheet <span class="brand-sub">&middot; CSV/XLSX Privacy Scrubber</span></span>
+    </a>
+    <div class="topbar-actions">
+      <span class="trust-pill"><span class="status-dot" aria-hidden="true"></span>0 Bytes Sent &middot; connect-src 'none'</span>
+      <button id="resetBtn" class="btn btn-ghost btn-compact hidden" type="button">Reset / New</button>
+    </div>
+  </header>
+
+  <main class="shell">
+    <!-- STEP 1: Drop / Choose File -->
+    <section id="step1" class="step1-wrap" aria-label="Choose a spreadsheet to scrub">
+      <div id="dropZone" class="drop-card">
+        <h1>Scrub private IDs &amp; dangerous formulas before you email a spreadsheet.</h1>
+        <p class="drop-sub">Cleans CSV, TSV, and XLSX files 100% locally in memory &mdash; neutralizes Excel formula injection, strips hidden comments/pivot caches, and rebuilds <code>sharedStrings.xml</code> from scratch.</p>
+        <input id="fileInput" class="sr-only" type="file" accept=".csv,.tsv,.xlsx,text/csv,text/tab-separated-values,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" />
+        <div class="step1-actions">
+          <button id="chooseFileBtn" class="btn btn-primary" type="button">Choose CSV / TSV / XLSX</button>
+          <button id="loadSampleBtn" class="btn btn-secondary" type="button">Load Synthetic Payroll Sheet</button>
+        </div>
+        <p class="drop-helper">or drag and drop here &middot; Max 25 MB archive &middot; Zero uploads</p>
+        <div class="chip-row" aria-label="Detected threats and artifacts">
+          <span class="chip">SSN / Split-Col SSN</span>
+          <span class="chip">EIN / ABA / Acct</span>
+          <span class="chip">Excel Formula / DDE</span>
+          <span class="chip">XLSX Ghost Parts</span>
+        </div>
+        <p class="fbi-note">Why zero-upload matters: <a href="https://www.fbi.gov/contact-us/field-offices/denver/news/fbi-denver-warns-of-online-file-converter-scam" target="_blank" rel="noopener noreferrer">FBI Denver warned Coloradans</a> that free online file converters scrape SSNs &amp; banking data and drop malware. CleanSheet enforces <code>connect-src 'none'</code> so your spreadsheet cannot leave this browser.</p>
+        <progress id="scrubProgress" class="progress-bar hidden" max="100" value="0">Processing...</progress>
+        <div id="step1Error" class="banner banner-danger hidden" role="alert"></div>
+      </div>
+    </section>
+
+    <!-- STEP 2: Review, Toggle & Export -->
+    <section id="step2" class="hidden" aria-label="Review scrubbed preview and export">
+      <div class="summary-bar">
+        <div class="summary-meta">
+          <strong id="fileSummaryTitle" class="summary-title">payroll.xlsx</strong>
+          <span id="fileSummaryStats" class="summary-sub">0 cells scanned &middot; 0 modified</span>
+        </div>
+        <button id="downloadBtn" class="btn btn-primary" type="button">Download Clean File</button>
+      </div>
+
+      <div class="workspace">
+        <!-- Left Panel: Rules & Stripped XLSX Ghosts -->
+        <aside class="panel" aria-label="Scrub rules and artifact controls">
+          <details id="rulesDetails" class="accordion" open>
+            <summary class="accordion-summary">Rules &amp; Ghost Artifacts (<span id="triggeredRuleCount">0</span> active)</summary>
+            <div class="accordion-body">
+              <div class="header-row-ctrl">
+                <label for="headerRowInput">Header Row #</label>
+                <input id="headerRowInput" name="headerRow" type="number" min="1" max="10" value="1" />
+                <button id="applyHeaderRowBtn" class="btn btn-ghost btn-compact" type="button">Re-Scan</button>
+              </div>
+              <div id="rulesList" class="rules-list"></div>
+
+              <div id="ghostPartsWrap" class="ghost-wrap hidden">
+                <h2 class="subhead">Stripped XLSX Ghost Parts</h2>
+                <ul id="ghostPartsList" class="ghost-list"></ul>
+              </div>
+            </div>
+          </details>
+        </aside>
+
+        <!-- Right Panel: Masked Preview + Warnings + Audit Receipt -->
+        <div class="main-pane">
+          <section class="panel" aria-labelledby="previewCaption">
+            <div class="panel-head">
+              <h2 id="previewCaption" class="panel-title">Masked Preview</h2>
+              <div class="preview-controls">
+                <label class="sr-only" for="sheetSelect">Select worksheet</label>
+                <select id="sheetSelect" class="sheet-select hidden" name="sheet"></select>
+                <label class="toggle-chip" for="flaggedOnlyToggle">
+                  <input id="flaggedOnlyToggle" type="checkbox" name="flaggedOnly" />
+                  <span>Flagged Only</span>
+                </label>
+              </div>
+            </div>
+            <p class="preview-note">Preview capped at 100 rows &times; 50 cols &times; 200 chars (BiDi controls stripped; full file is scrubbed on download).</p>
+            <div tabindex="0" role="region" aria-labelledby="previewCaption" class="table-wrapper">
+              <table id="previewTable" class="data-table">
+                <thead id="previewHead"></thead>
+                <tbody id="previewBody"></tbody>
+              </table>
+            </div>
+          </section>
+
+          <section id="warningsPanel" class="panel hidden" aria-labelledby="warningsHeading">
+            <h2 id="warningsHeading" class="panel-title">Warnings (<span id="warningsCount">0</span>)</h2>
+            <ul id="warningsList" class="warnings-list"></ul>
+          </section>
+
+          <section class="panel" aria-labelledby="receiptHeading">
+            <div class="panel-head">
+              <h2 id="receiptHeading" class="panel-title">Zero-PII Audit Receipt (JSON)</h2>
+              <button id="copyReceiptBtn" class="btn btn-secondary btn-compact" type="button">Copy JSON</button>
+            </div>
+            <pre id="receiptBox" class="receipt-box"></pre>
+            <p id="actionStatus" class="status-line hidden" role="status" aria-live="polite"></p>
+          </section>
+        </div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
